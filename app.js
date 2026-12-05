@@ -289,15 +289,42 @@ function renderPanel(){
   if(tab==="breakdown")breakdown(p);else if(tab==="compare")compare(p);else trend(p);
 }
 
+/* 予算:カテゴリごとの月の予算(毎月同じ)。未設定は null */
+const budgetOf=name=>{const c=cats.find(x=>x.name===name);return c&&c.budget>0?c.budget:null};
+/* 月の何割が過ぎたか(今月だけ。過去・未来の月は null) */
+function monthPace(m){
+  if(m!==today().slice(0,7))return null;
+  const [y,mo]=m.split("-").map(Number),days=new Date(y,mo,0).getDate();
+  return Number(today().slice(8,10))/days;
+}
+function budgetLevel(v,b){return v>b?"over":v>=b*0.8?"warn":"ok"}
 function breakdown(p){
   const cur=inMonth(month),tot=total(cur),s=sumBy(cur);
-  if(!tot){p.appendChild(el("div","sub","この月の記録はまだありません"));return}
+  /* 予算を決めていて、まだ使っていないカテゴリも 0円 で並べる */
+  cats.forEach(c=>{if(c.budget>0&&!c.hidden&&!(c.name in s))s[c.name]=0});
+  if(!tot&&!Object.keys(s).length){p.appendChild(el("div","sub","この月の記録はまだありません"));return}
+  const pace=monthPace(month);
   Object.entries(s).sort((x,z)=>z[1]-x[1]).forEach(([k,v])=>{
-    const r=el("div","cr"),m=el("div","m"),nm=el("div","nm");
-    nm.append(el("span","ell",k+" ("+Math.round(v/tot*100)+"%)"),el("b",null,yen(v)));
-    const bar=el("div","bar");bar.style.width=(v/tot*100)+"%";bar.style.background=catOf(k).color;
-    m.append(nm,bar);r.append(icon(k),m);pickable(r,k);p.appendChild(r);
+    const r=el("div","cr"),m=el("div","m"),nm=el("div","nm"),b=budgetOf(k);
+    nm.append(el("span","ell",k+(tot?" ("+Math.round(v/tot*100)+"%)":"")),el("b",null,yen(v)));
+    m.append(nm);
+    if(b){
+      const lv=budgetLevel(v,b);
+      const tr=el("div","btrack"),f=el("div","bfill "+lv);
+      f.style.width=Math.min(v/b,1)*100+"%";if(lv==="ok")f.style.background=catOf(k).color;
+      tr.append(f);
+      if(pace!=null){const t=el("div","bnow");t.style.left=pace*100+"%";tr.append(t)}
+      const info=el("div","binfo "+lv);
+      info.append(el("span",null,"予算 "+yen(b)),
+        el("span","brest",v>b?yen(v-b)+" オーバー":"残り "+yen(b-v)));
+      m.append(tr,info);
+    }else{
+      const bar=el("div","bar");bar.style.width=(tot?v/tot*100:0)+"%";bar.style.background=catOf(k).color;
+      m.append(bar);
+    }
+    r.append(icon(k),m);pickable(r,k);p.appendChild(r);
   });
+  if(pace!=null&&cats.some(c=>c.budget>0))p.appendChild(el("div","sub mt10","予算のバーの縦線は、今日の位置(月の"+Math.round(pace*100)+"%)です"));
 }
 
 function diffEl(d){
@@ -547,6 +574,7 @@ async function doSave(cont){
       if(ruleId)await sb.from("recurring").delete().eq("id",ruleId);
       smsg("保存に失敗しました: "+error.message);return;
     }
+    const wasEdit=editing?{category:editing.category,month:editing.date.slice(0,7),amount:editing.amount}:null;
     month=row.date.slice(0,7);shopsAt=0;
     if(cont){
       smsg("");
@@ -558,8 +586,29 @@ async function doSave(cont){
       $("sheet").scrollTop=0;
     }else closeSheet();
     await load();
+    budgetNotice(row,wasEdit,cont);
   }finally{$("save").disabled=false;$("more").disabled=false;$("save").textContent=saveLabel;$("more").textContent=moreLabel}
 }
+/* 保存したとき、そのカテゴリが予算の80%・100%を超えたらお知らせする */
+function budgetNotice(row,wasEdit,cont){
+  const b=budgetOf(row.category);if(!b)return;
+  const m=row.date.slice(0,7);
+  const after=inMonth(m).filter(e=>e.category===row.category).reduce((t,e)=>t+e.amount,0);
+  let before=after-row.amount;
+  if(wasEdit&&wasEdit.category===row.category&&wasEdit.month===m)before+=wasEdit.amount;
+  let text=null;
+  if(after>b&&before<=b)text=row.category+"が予算を超えました("+yen(after)+" / "+yen(b)+")";
+  else if(after>=b*0.8&&before<b*0.8&&after<=b)text=row.category+"が予算の80%を超えました(残り "+yen(b-after)+")";
+  if(!text)return;
+  if(cont){$("sh-ok").textContent+="\n⚠️ "+text;return} /* 入力画面を開いたままのときは画面内に出す */
+  toast(text,after>b?"over":"warn");
+}
+let toastTimer=null;
+function toast(text,kind){
+  const t=$("toast");t.textContent=text;t.className="toast "+(kind||"");
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.className="toast hide"},5000);
+}
+
 /* よく使う入力の候補:メモ欄に打ち始めると、過去1年のメモの店名(最初の空白まで)を候補に出す。
    選ぶと「店名 」とその店でいちばん多いカテゴリが入る(支払った人は変えない) */
 let shops=null,shopsAt=0,shopsBusy=null;
@@ -766,7 +815,7 @@ function renderCatList(){
   cats.forEach((c,i)=>{
     const row=el("div","it");row.tabIndex=0;row.setAttribute("role","button");
     const m=el("div","m");
-    const info=[];if(c.hidden)info.push("非表示");
+    const info=[];if(c.hidden)info.push("非表示");if(c.budget>0)info.push("予算 "+yen(c.budget));
     if(usageOk)info.push((usage.use[c.name]||0)+"件"+(usage.ru[c.name]?" · 固定費"+usage.ru[c.name]:""));
     m.append(el("div","ell",c.name),el("div","t",info.join(" · ")));
     const up=el("button","arr","▲"),dn=el("button","arr","▼");
@@ -820,7 +869,8 @@ function renderSw(){
   });
 }
 function openCatEdit(c){
-  ce=c?{id:c.id,name:c.name,icon:c.icon,color:c.color,hidden:c.hidden}:{id:null,name:"",icon:"📦",color:SWATCHES[0],hidden:false};
+  ce=c?{id:c.id,name:c.name,icon:c.icon,color:c.color,hidden:c.hidden,budget:c.budget||null}:{id:null,name:"",icon:"📦",color:SWATCHES[0],hidden:false,budget:null};
+  $("cbudget").value=ce.budget?String(ce.budget):"";
   cmsg("");
   $("ce-t").textContent=c?"カテゴリを編集":"カテゴリを追加";
   $("cs-save").textContent=c?"保存":"追加";
@@ -849,16 +899,25 @@ $("cs-save").onclick=async()=>{
   if(name.length>20){cmsg("名前は20文字以内にしてください");return}
   if(cats.some(c=>c.name===name&&c.id!==ce.id)){cmsg("同じ名前のカテゴリがあります");return}
   const hide=ce.id!=null&&!$("cshow").checked;
+  /* 予算:空なら予算なし。カンマや全角数字も受け付ける */
+  const braw=$("cbudget").value.normalize("NFKC").replace(/[,¥円\s]/g,"");
+  if(braw&&!/^\d+$/.test(braw)){cmsg("予算は数字で入力してください(空にすると予算なし)");return}
+  const budget=braw?Number(braw):null;
+  if(budget!=null&&(budget<1||budget>100000000)){cmsg("予算は1円〜1億円の範囲で入力してください");return}
+  /* 予算の列がまだないとき(SQL 006 未実行)は、予算を送らない */
+  const hasCol=cats.some(c=>"budget" in c);
+  if(budget!=null&&!hasCol){cmsg("予算を使うには、データベースの準備(sql/006_category_budget.sql の実行)が必要です");return}
+  const bpart=hasCol?{budget:budget}:{};
   if(hide&&visibleCats().filter(c=>c.id!==ce.id).length===0){cmsg("すべてのカテゴリを非表示にはできません");return}
   $("cs-save").disabled=true;
   try{
     if(ce.id==null){
       const max=cats.reduce((m,c)=>Math.max(m,c.sort_order||0),0);
-      const {error}=await sb.from("categories").insert({name:name,icon:ce.icon,color:ce.color,sort_order:max+1,hidden:false});
+      const {error}=await sb.from("categories").insert(Object.assign({name:name,icon:ce.icon,color:ce.color,sort_order:max+1,hidden:false},bpart));
       if(error){cmsg("追加に失敗しました: "+error.message);return}
     }else{
       const o=cats.find(c=>c.id===ce.id),old=o?{name:o.name}:null;
-      const {error}=await sb.from("categories").update({name:name,icon:ce.icon,color:ce.color,hidden:hide}).eq("id",ce.id);
+      const {error}=await sb.from("categories").update(Object.assign({name:name,icon:ce.icon,color:ce.color,hidden:hide},bpart)).eq("id",ce.id);
       if(error){cmsg("保存に失敗しました: "+error.message);return}
       if(old&&old.name!==name){
         /* 過去の記録と固定費も新しい名前にそろえる。失敗したら元に戻す */
