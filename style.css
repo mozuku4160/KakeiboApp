@@ -186,3 +186,16 @@ body.slowing .loader .slow{display:block}
 .pbar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:#e0a43b;margin:8px 0 2px}
 .pbar .a{background:var(--ac)}
 .pbar.empty{background:var(--bd)}
+
+/* 予算 */
+.btrack{position:relative;height:8px;border-radius:4px;background:var(--bd);margin-top:6px;overflow:visible}
+.bfill{height:100%;border-radius:4px}
+.bfill.warn{background:#e8952b}
+.bfill.over{background:var(--er)}
+.bnow{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--tx);opacity:.55;border-radius:1px}
+.binfo{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--sub);margin-top:3px}
+.binfo.warn .brest{color:#c77612;font-weight:700}
+.binfo.over .brest{color:var(--er);font-weight:700}
+.okmsg{white-space:pre-line}
+.toast{position:fixed;left:16px;right:96px;max-width:420px;bottom:calc(24px + env(safe-area-inset-bottom));z-index:30;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-left:6px solid #e8952b;border-radius:12px;padding:12px 14px;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.toast.over{border-left-color:var(--er)}

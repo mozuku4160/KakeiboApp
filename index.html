@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-v2-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-v2-apple-180.png">
 <title>ふたりの家計簿</title>
-<link rel="stylesheet" href="./style.css?v=28">
+<link rel="stylesheet" href="./style.css?v=29">
 </head>
 <body>
 <main>
@@ -71,6 +71,7 @@
 
   <div class="spacer"></div>
 
+  <div id="toast" class="toast hide" role="status" aria-live="polite"></div>
   <button id="fab" class="fab" aria-label="記録を追加">＋</button>
 
   <div id="ov" class="ov hide"></div>
@@ -173,6 +174,8 @@
     <div id="emo" class="emo"></div>
     <div class="lbl">色</div>
     <div id="sw" class="sw"></div>
+    <label class="lbl" for="cbudget">月の予算(任意・空にすると予算なし)</label>
+    <input id="cbudget" inputmode="numeric" autocomplete="off" placeholder="例:50000">
     <label class="tog" id="cshowrow"><span>入力画面に表示する</span><input type="checkbox" id="cshow"></label>
     <button class="go" id="cs-save">保存</button>
     <div id="cmergebox">
@@ -190,6 +193,6 @@
 </main>
 
 <script src="./supabase.min.js"></script>
-<script src="./app.js?v=28"></script>
+<script src="./app.js?v=29"></script>
 </body>
 </html>
