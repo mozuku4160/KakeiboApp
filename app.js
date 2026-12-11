@@ -50,7 +50,7 @@ const LOADERS=[
   {src:"./img/loading-gokugoku-v1.webp",text:"ちょっと待ってね"},
   {src:"./img/loading-mogumogu-v1.webp",text:"ちょっと待ってね"}
 ];
-const BOOT_MIN_MS=5000,MONTH_MIN_MS=2000;
+const BOOT_MIN_MS=2500,MONTH_MIN_MS=2000;
 function pickLoader(){
   let last=null;try{last=localStorage.getItem("lastLoader")}catch(e){}
   const pool=LOADERS.length>1?LOADERS.filter(l=>l.src!==last):LOADERS;
@@ -165,7 +165,7 @@ async function init(){
     if(made)await load();
   }catch(e){}
   finally{
-    await wait(BOOT_MIN_MS-(Date.now()-t0)); /* 起動時は画像を最低5秒表示 */
+    await wait(BOOT_MIN_MS-(Date.now()-t0)); /* 起動時は画像を最低2.5秒表示 */
     ready=true;slowOff();
     $("boot").classList.add("hide");$("app").classList.remove("hide");
   }
