@@ -267,7 +267,11 @@ function renderPa(cur){
   if(sum){const x=el("span","a");x.style.width=(amt.a/sum*100)+"%";bar.append(x)}
   box.append(row,bar);
 }
-function setPayFilter(k){fpay=k;renderPa(inMonth(month));renderList(inMonth(month))}
+function setPayFilter(k){
+  fpay=k;renderPa(inMonth(month));renderList(inMonth(month));
+  /* カテゴリと同じく、絞り込んだら明細までスクロールする(解除のときは動かさない) */
+  if(k){const l=$("list");setTimeout(()=>l.scrollIntoView({behavior:"smooth",block:"start"}),0)}
+}
 
 /* 内訳・前月比の行をタップすると、明細をそのカテゴリに絞り込む(もう一度で解除) */
 function pickable(r,k){
